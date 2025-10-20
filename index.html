@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRAGGABLE CAROUSEL</title>
+</head>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #f0f0f0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .container{
+        width: 100%;
+        max-width: 600px;
+        height: 100vh;
+        position: relative;
+    }
+    .container button{
+        position: absolute;
+        top: 50%;
+    }
+    .container .prev{
+        left: -80px;
+    }
+    .container .next {
+        right: -80px;
+    }
+    .wrapper{
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+    }
+    .carousel {
+        width: 100%;
+        height: 80%;
+        display: grid; 
+        grid-template-columns: repeat(6, 100%);
+        cursor: grab;
+    }
+    .carousel-item {
+        background-color: #4CAF50;
+        color: white;
+        padding: 20px;
+        text-align: center;
+        font-size: 24px;
+        border-radius: 10px;
+        transition: transform 0.3s ease-in-out;
+    }
+
+    .opacityCarouselContainer {
+        width: 100%;
+        height: 60vh;
+        position: relative;
+        padding-block: 50px;
+        display: flex; /* Use flexbox to center content */
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden; /* Hide cards as they swipe off */
+    }
+
+    .opacityCarouselContainer h1 {
+        margin-bottom: 20px;
+        color: #333;
+    }
+
+    .opacityCarouselContainer button {
+        position: absolute;
+        top: 50%; /* Center vertically */
+        transform: translateY(-50%); /* Adjust for button height */
+        padding: 10px 15px;
+        font-size: 16px;
+        cursor: pointer;
+        background-color: #007bff;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        z-index: 100; /* Ensure buttons are above cards */
+    }
+
+    .opacityCarouselContainer .opacityPrev {
+        left: 10px;
+    }
+
+    .opacityCarouselContainer .opacityNext {
+        right: 10px;
+    }
+
+    .opacityWrapper {
+        width: 100%;
+        max-width: 300px;
+        height: 100%;
+        position: relative; 
+        perspective: 1000px;
+        transform-style: preserve-3d;
+    }
+
+    .opacityItem {
+        width: 100%;
+        height: 100%;
+        position: absolute; /* Stack cards on top of each other */
+        top: 0;
+        left: 0;
+        color: white;
+        padding: 20px;
+        text-align: center;
+        font-size: 24px;
+        border-radius: 10px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        opacity: 0;
+        z-index: 1; 
+        transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        pointer-events: none;
+    }
+
+    .opacityItem.active {
+        opacity: 1;
+        z-index: 10;
+        pointer-events: auto;
+    }
+
+    /* Optional: Styles for cards behind the active one, to create a subtle stack effect */
+    /* You'd manage these classes in JS based on index */
+    .opacityItem.next-card {
+        /* Example: slightly scaled down, slightly translated, and slightly visible */
+        opacity: 0.8;
+        z-index: 5;
+        transform: translateY(10px) scale(0.95);
+        transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+    }
+
+    .opacityItem.next-card-2 {
+        opacity: 0.6;
+        z-index: 4;
+        transform: translateY(20px) scale(0.9);
+        transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+    }
+</style>
+<body>
+    <div class="container">
+        <div class="wrapper">
+            <h1>DRAGGABLE CAROUSEL</h1>
+            <div class="carousel">
+                <div class="carousel-item">Item 4</div>
+                <div class="carousel-item">Item 1</div>
+                <div class="carousel-item">Item 2</div>
+                <div class="carousel-item">Item 3</div>
+                <div class="carousel-item">Item 4</div>
+                <div class="carousel-item">Item 1</div>
+            </div>
+        </div>
+        <button class="prev">Prev</button>
+        <button class="next">Next</button>
+    </div>
+    
+    <div class="opacityCarouselContainer">
+    <h1>DRAGGABLE OPACITY CAROUSEL</h1>
+        <div class="opacityWrapper">
+            <div class="opacityItem active" style="background-color: #ff6b6b;">Item 1</div>
+            <div class="opacityItem" style="background-color: #4ecdc4;">Item 2</div>
+            <div class="opacityItem" style="background-color: #45b7d1;">Item 3</div>
+            <div class="opacityItem" style="background-color: #ffe66d;">Item 4</div>
+            <div class="opacityItem" style="background-color: #a0a0a0;">Item 5</div>
+        </div>
+        <button class="opacityPrev">Prev</button>
+        <button class="opacityNext">Next</button>
+    </div>
+
+    <script>
+        const carousel = document.querySelector('.carousel');
+        const items = document.querySelectorAll('.carousel-item');
+        const prevButton = document.querySelector('.prev');
+        const nextButton = document.querySelector('.next');
+        let firstItemPosition = 1;
+        let actualItemsWithoutClone = 4;
+        let itemsInDom = items.length;
+        let itemsWidth = carousel.clientWidth;
+        const colors = ['red', 'blue', 'pink', 'orange', 'lightblue', 'darkred']
+
+        items.forEach((items, index) => {
+            const randomColors = Math.floor(Math.random() * colors.length);
+            const colorIndex = index % randomColors;
+            items.style.backgroundColor = colors[colorIndex];
+        })
+
+        const updateCarouselPosition = (smooth = true) => {
+            if(!smooth) {
+                carousel.style.transition = 'none';
+            } else{
+                carousel.style.transition = 'transform 0.3s ease-in-out';
+            }
+            carousel.style.transform = `translateX(${-firstItemPosition * itemsWidth}px)`;
+        }
+
+        const goToNextItem = () => {
+            firstItemPosition++;
+            updateCarouselPosition();
+            if(firstItemPosition >= itemsInDom - 1) {
+                setTimeout(() => {
+                    firstItemPosition = 1; 
+                    updateCarouselPosition(false)
+                }, 300)
+            }
+        }
+        
+        const goToPrevItem = () => {
+            firstItemPosition--;
+            updateCarouselPosition();
+            if(firstItemPosition < 1) {
+                setTimeout(() => {
+                    firstItemPosition = itemsInDom - 2;
+                    updateCarouselPosition(false)
+                }, 300)
+            }
+        }
+        
+        nextButton.addEventListener('click', goToNextItem)
+        prevButton.addEventListener('click', goToPrevItem)
+        updateCarouselPosition(false)
+
+        let isDraggingRegularCarousel = false;
+        let prevIndex = 0;
+        let currentIndexRegular = 0;
+        let startPositionX = 0;
+        let dragStart = 50;
+        let currentPositionX = 0
+
+        function updateCarouselPositionDrag() {
+            carousel.style.transform = `translateX(-${currentIndexRegular})`;
+        }
+
+        carousel.addEventListener('mousedown', (e) => {
+            isDraggingRegularCarousel = true;
+            carousel.style.cursor = 'grabbing';
+            startPositionX = e.pageX;
+            prevIndex = -firstItemPosition * itemsWidth;
+            carousel.style.transition = 'none';
+        })
+
+        carousel.addEventListener('mousemove', (e) => {
+            if(!isDraggingRegularCarousel) return
+            e.preventDefault()
+            currentPositionX = e.pageX
+            const dragDelta = currentPositionX - startPositionX
+            currentIndexRegular = prevIndex + dragDelta;
+            updateCarouselPosition()
+        })
+        
+        function dragEnd() {
+            if(!isDraggingRegularCarousel) return
+            isDragging = false
+            carousel.style.cursor = 'grab';
+            carousel.style.transition = 'transform 0.3s ease-in-out';
+            const dragAmount = currentIndexRegular - prevIndex;
+            if(Math.abs(dragAmount) > dragStart){
+                if(dragAmount < 0){
+                    goToNextItem()
+                }else{
+                    goToPrevItem()
+                }
+            }
+        }
+
+        carousel.addEventListener('mouseup', dragEnd);
+        carousel.addEventListener('mouseleave', dragEnd);
+
+        carousel.addEventListener('touchstart', (e) => {
+            isDraggingRegularCarousel = true;
+            carousel.style.cursor = 'grabbing';
+            startPositionX = e.touches[0].pageX;
+            prevIndex = -firstItemPosition * itemsWidth;
+            carousel.style.transition = 'none';
+        })
+
+        carousel.addEventListener('touchmove', (e) => {
+            if(!isDraggingRegularCarousel) return
+            e.preventDefault()
+            currentPositionX = e.touches[0].pageX
+            const dragDelta = currentPositionX - startPositionX
+            currentIndexRegular = prevIndex + dragDelta;
+            updateCarouselPosition()
+        })
+        
+        function touchEnd() {
+            if(!isDraggingRegularCarousel) return
+            isDragging = false
+            carousel.style.cursor = 'grab';
+            carousel.style.transition = 'transform 0.3s ease-in-out';
+            const dragAmount = currentIndexRegular - prevIndex;
+            if(Math.abs(dragAmount) > dragStart){
+                if(dragAmount < 0){
+                    goToNextItem()
+                }else{
+                    goToPrevItem()
+                }
+            }
+        }
+
+        carousel.addEventListener('touchend', touchEnd);
+
+        carousel.addEventListener('touchcancel', touchEnd);
+
+        const opacityWrapper = document.querySelector('.opacityWrapper');
+        const opacityItems = Array.from(document.querySelectorAll('.opacityItem')); // Convert NodeList to Array
+        const opacityPrevButton = document.querySelector('.opacityPrev');
+        const opacityNextButton = document.querySelector('.opacityNext');
+        const opacityColor = ['red', 'blue', 'pink', 'orange'];
+        let currentZIndexPosition = 0;
+
+        opacityItems.forEach((items, index) => {
+            const randomOpColors = Math.floor(Math.random() * opacityColor.length);
+            const bgColor = index % randomOpColors;
+            items.style.backgroundColor = opacityColor[bgColor]
+        })
+
+        function updateOpacityCarouselPosition() {
+            opacityItems.forEach((item) => {
+                item.classList.remove('active');
+            })
+            opacityItems[currentZIndexPosition].classList.add('active');
+        }
+        function goToNextIndexCarousel() {
+            currentZIndexPosition++;
+            if(currentZIndexPosition > opacityItems.length - 1) {
+                currentZIndexPosition = 0
+            }
+            updateOpacityCarouselPosition()
+        }
+        function goToPrevIndexCarousel() {
+            currentZIndexPosition--;
+            if(currentZIndexPosition < 0) {
+                currentZIndexPosition = opacityItems.length - 1;
+            }
+            updateOpacityCarouselPosition()
+        }
+        opacityNextButton.addEventListener('click', goToNextIndexCarousel)
+        opacityPrevButton.addEventListener('click', goToPrevIndexCarousel)
+
+    
+
+    let currentIndex = 0; // Tracks the currently active card
+
+    // --- Drag State Variables ---
+    let isDragging = false;
+    let startX = 0; // Initial mouse X position on mousedown
+    let startY = 0; // Initial mouse Y position on mousedown (NEW)
+    let currentX = 0; // Current mouse X position during drag
+    let currentY = 0; // Current mouse Y position during drag (NEW)
+    let offsetX = 0; // Horizontal offset of the card from its starting position
+    let offsetY = 0; // Vertical offset of the card from its starting position (NEW)
+    let rotation = 0; // Rotation amount for the card
+
+    // --- Thresholds ---
+    const swipeThresholdX = 75; // Pixels to drag horizontally for a full swipe
+    const rotationSensitivity = 0.2; // How many degrees to rotate per pixel of horizontal drag (Adjust this!)
+    const rotationThreshold = 10; // Degrees of rotation needed to trigger a swipe if dragX is low
+
+    // --- Utility Functions ---
+
+    // Function to update active/next/prev classes and styles
+    function updateCarouselDisplay() {
+        opacityItems.forEach((item, index) => {
+            item.classList.remove('active', 'next-card', 'next-card-2'); // Clean up all classes
+            item.style.pointerEvents = 'none'; // Default to non-clickable
+            item.style.display = 'block'; // Ensure all are initially display: block to be positioned
+            item.style.opacity = '0'; // Default hidden opacity
+            item.style.zIndex = '1'; // Default z-index
+            item.style.transform = 'none'; // Reset transform for non-active cards
+        });
+
+        // Set active card
+        const activeCard = opacityItems[currentIndex];
+        if (activeCard) {
+            activeCard.classList.add('active');
+            activeCard.style.zIndex = '10';
+            activeCard.style.opacity = '1';
+            activeCard.style.pointerEvents = 'auto'; // Make active card clickable
+        }
+
+        // Set next cards for stacking effect (optional, uncomment if using in CSS)
+        const nextCard1 = opacityItems[(currentIndex + 1) % opacityItems.length];
+        const nextCard2 = opacityItems[(currentIndex + 2) % opacityItems.length];
+        if (nextCard1 && nextCard1 !== activeCard) { // Ensure it's not the same as active if only one card
+            nextCard1.classList.add('next-card');
+        }
+        if (nextCard2 && nextCard2 !== activeCard && nextCard2 !== nextCard1) {
+            nextCard2.classList.add('next-card-2');
+        }
+    }
+
+    // Function to go to the next card (like swipe right)
+    function goToNextCard() {
+        currentIndex = (currentIndex + 1) % opacityItems.length;
+        updateCarouselDisplay();
+        console.log('Swiped right! Current Index:', currentIndex);
+    }
+
+    // Function to go to the previous card (like swipe left or undo)
+    function goToPrevCard() {
+        currentIndex = (currentIndex - 1 + opacityItems.length) % opacityItems.length;
+        updateCarouselDisplay();
+        console.log('Swiped left! Current Index:', currentIndex);
+    }
+
+    // --- Event Listeners ---
+
+    // MOUSE DOWN / TOUCH START
+    opacityWrapper.addEventListener('mousedown', (e) => {
+        // Only drag the active card
+        const activeCard = opacityItems[currentIndex];
+        if (!activeCard) return; // No card to drag
+
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY; // <<< NEW: Capture initial Y position
+        
+        // Initialize current X/Y and offsets
+        currentX = e.clientX;
+        currentY = e.clientY;
+        offsetX = 0;
+        offsetY = 0;
+        rotation = 0;
+
+        // Disable transition on the active card during drag
+        activeCard.style.transition = 'none';
+        activeCard.style.cursor = 'grabbing';
+
+        e.preventDefault(); // Prevent default browser drag behavior
+    });
+
+    // MOUSE MOVE / TOUCH MOVE
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+
+        const activeCard = opacityItems[currentIndex];
+        if (!activeCard) return;
+
+        currentX = e.clientX;
+        currentY = e.clientY; // <<< NEW: Update current Y position
+
+        offsetX = currentX - startX; // Horizontal drag distance
+        offsetY = currentY - startY; // <<< NEW: Vertical drag distance
+
+        // Calculate rotation based on horizontal drag distance.
+        // Tinder often uses a simple linear rotation with horizontal drag.
+        rotation = offsetX * rotationSensitivity;
+
+        // Apply transform to the active card, including both X and Y translation
+        activeCard.style.transform = `translate(${offsetX}px, ${offsetY}px) rotateZ(${rotation}deg)`;
+    });
+
+    // MOUSE UP / TOUCH END
+    document.addEventListener('mouseup', (e) => {
+        if (!isDragging) return;
+
+        const activeCard = opacityItems[currentIndex];
+        if (!activeCard) return;
+
+        isDragging = false;
+        activeCard.style.cursor = 'grab'; // Reset cursor
+
+        // Re-enable transition for smooth snap-back or swipe-off animation
+        activeCard.style.transition = 'transform 0.3s ease-out, opacity 0.3s ease-out';
+
+        // Determine if a swipe occurred based on thresholds
+        const absOffsetX = Math.abs(offsetX);
+        const absRotation = Math.abs(rotation);
+
+        let swiped = false;
+        if (absOffsetX > swipeThresholdX || absRotation > rotationThreshold) {
+            swiped = true;
+        }
+
+        if (swiped) {
+            // Card will animate off-screen
+            let targetX = 0;
+            let targetRotation = 0;
+
+            if (offsetX > 0) { // Swiped right (Like)
+                targetX = window.innerWidth; // Move off to the right
+                targetRotation = 90; // Rotate further right
+                goToNextCard(); // Trigger next card
+            } else { // Swiped left (Nope)
+                targetX = -window.innerWidth; // Move off to the left
+                targetRotation = -90; // Rotate further left
+                goToNextCard(); // Trigger previous card (or a "nope" specific function)
+            }
+
+            activeCard.style.transform = `translate(${targetX}px, ${offsetY}px) rotateZ(${targetRotation}deg)`;
+            activeCard.style.opacity = '0'; // Fade out as it leaves
+
+            // After the animation, hide the card completely and reset its transform
+            setTimeout(() => {
+                activeCard.style.display = 'none'; // Remove from flow
+                activeCard.style.opacity = '1'; // Reset opacity for next use if recycling
+                activeCard.style.transform = 'none'; // Reset transform for next use if recycling (so it's ready for the stack)
+            }, 300); // Match transition duration
+
+        } else {
+            // Snap card back to original position
+            activeCard.style.transform = 'translate(0, 0) rotateZ(0deg)';
+            activeCard.style.opacity = '1'; // Ensure visible
+        }
+
+        // Reset drag state variables
+        startX = 0;
+        startY = 0; // <<< NEW: Reset Y start
+        currentX = 0;
+        currentY = 0; // <<< NEW: Reset Y current
+        offsetX = 0;
+        offsetY = 0; // <<< NEW: Reset Y offset
+        rotation = 0;
+    });
+
+    // --- Button Navigation (Still works, but now also triggers the stack update) ---
+    opacityNextButton.addEventListener('click', () => {
+        // Manually trigger a "swipe" animation if you click the button
+        const activeCard = opacityItems[currentIndex];
+        if (!activeCard) return;
+
+        activeCard.style.transition = 'transform 0.3s ease-out, opacity 0.3s ease-out';
+        activeCard.style.transform = `translateX(${window.innerWidth}px) rotateZ(30deg)`; // Animate off-screen
+        activeCard.style.opacity = '0';
+
+        setTimeout(() => {
+            activeCard.style.display = 'none';
+            activeCard.style.opacity = '1';
+            activeCard.style.transform = 'none';
+            goToNextCard();
+        }, 300);
+    });
+
+    opacityPrevButton.addEventListener('click', () => {
+        // Manually trigger a "swipe" animation if you click the button
+        const activeCard = opacityItems[currentIndex];
+        if (!activeCard) return;
+
+        activeCard.style.transition = 'transform 0.3s ease-out, opacity 0.3s ease-out';
+        activeCard.style.transform = `translateX(${-window.innerWidth}px) rotateZ(-30deg)`; // Animate off-screen
+        activeCard.style.opacity = '0';
+
+        setTimeout(() => {
+            activeCard.style.display = 'none';
+            activeCard.style.opacity = '1';
+            activeCard.style.transform = 'none';
+            goToPrevCard();
+        }, 300);
+    });
+
+
+    // --- Initial Display ---
+    // Call this once to set up the carousel on page load
+    updateCarouselDisplay();
+    </script>
+</body>
+</html>
